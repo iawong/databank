@@ -13,15 +13,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class ExpectedSpendingAdapter extends RecyclerView.Adapter<ExpectedSpendingAdapter.ViewHolder> {
     private final Context context;
-    private final ArrayList<Integer> spendingIds;
-    private final ArrayList<String> spendingNames;
-    private final ArrayList<Integer> spendingAmounts;
-    private final ArrayList<Integer> spendingDays;
+    private final List<ExpectedSpending> spendings;
     private final OnSpendingDeleteListener deleteListener;
 
     public interface OnSpendingDeleteListener {
@@ -29,16 +26,10 @@ public class ExpectedSpendingAdapter extends RecyclerView.Adapter<ExpectedSpendi
     }
 
     public ExpectedSpendingAdapter(Context context,
-                                   ArrayList<Integer> spendingIds,
-                                   ArrayList<String> spendingNames,
-                                   ArrayList<Integer> spendingAmounts,
-                                   ArrayList<Integer> spendingDays,
+                                   List<ExpectedSpending> spendings,
                                    OnSpendingDeleteListener deleteListener) {
         this.context = context;
-        this.spendingIds = spendingIds;
-        this.spendingNames = spendingNames;
-        this.spendingAmounts = spendingAmounts;
-        this.spendingDays = spendingDays;
+        this.spendings = spendings;
         this.deleteListener = deleteListener;
     }
 
@@ -52,21 +43,26 @@ public class ExpectedSpendingAdapter extends RecyclerView.Adapter<ExpectedSpendi
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.spendingName.setText(spendingNames.get(position));
-        String spendingDate = "Day " + spendingDays.get(position);
+        ExpectedSpending spending = spendings.get(position);
+        holder.spendingName.setText(spending.getName());
+        String spendingDate = "Day " + spending.getDay();
         holder.spendingDate.setText(spendingDate);
 
-        int amountInCents = spendingAmounts.get(position);
+        int amountInCents = spending.getAmount();
         BigDecimal amount = BigDecimal.valueOf(Math.abs(amountInCents)).movePointLeft(2);
         String formattedAmount = NumberFormat.getCurrencyInstance(Locale.US).format(amount);
         holder.spendingAmount.setText(formattedAmount);
 
-        holder.deleteButton.setOnClickListener(v -> deleteListener.onSpendingDelete(holder.getAdapterPosition(), spendingIds.get(holder.getAdapterPosition())));
+        holder.deleteButton.setOnClickListener(v -> {
+            int pos = holder.getAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION || pos >= spendings.size()) return;
+            deleteListener.onSpendingDelete(pos, spendings.get(pos).getId());
+        });
     }
 
     @Override
     public int getItemCount() {
-        return spendingNames.size();
+        return spendings.size();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

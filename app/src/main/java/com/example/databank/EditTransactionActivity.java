@@ -179,7 +179,7 @@ public class EditTransactionActivity extends AppCompatActivity {
         AutoCompleteTextView newTransCategory = binding.editTransactionCategory;
         ArrayList<String> transactionCategories;
         try (DatabaseHelper db = new DatabaseHelper(this)) {
-            transactionCategories = db.getAllCategoryNames();
+            transactionCategories = new ArrayList<>(db.getAllCategoryNames());
         }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(EditTransactionActivity.this, R.layout.dropdown_item, transactionCategories);
 

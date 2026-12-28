@@ -1,9 +1,8 @@
 package com.example.databank;
 
+import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.database.Cursor;
 import android.os.Bundle;
-import android.util.Pair;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -29,8 +28,7 @@ public class TransactionSummary2 extends AppCompatActivity {
 
     private ActivityTransactionSummary2Binding binding;
     private DatabaseHelper db;
-    private ArrayList<String> categories;
-    private ArrayList<Integer> amounts;
+    private List<TransactionSummary> summaries;
     private TransactionSummaryAdapter adapter;
 
     @Override
@@ -47,8 +45,7 @@ public class TransactionSummary2 extends AppCompatActivity {
         TextInputEditText toDate = Helper.getTextInputEditTextDate(this, binding.transToDate, imm);
 
         db = new DatabaseHelper(this);
-        categories = new ArrayList<>();
-        amounts = new ArrayList<>();
+        summaries = new ArrayList<>();
 
         setupRecyclerView();
         createSearchButton(fromDate, toDate);
@@ -73,7 +70,7 @@ public class TransactionSummary2 extends AppCompatActivity {
     private void setupRecyclerView() {
         RecyclerView recyclerView = binding.transSumList;
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new TransactionSummaryAdapter(this, categories, amounts, category -> {
+        adapter = new TransactionSummaryAdapter(this, summaries, category -> {
             String fromDateText = binding.transFromDate.getText() == null ? "" : binding.transFromDate.getText().toString().trim();
             String toDateText = binding.transToDate.getText() == null ? "" : binding.transToDate.getText().toString().trim();
             Intent intent = new Intent(TransactionSummary2.this, TransactionsByCategoryActivity.class);
@@ -103,32 +100,21 @@ public class TransactionSummary2 extends AppCompatActivity {
         });
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private void loadSummary(String fromDate, String toDate) {
-        Cursor cursor;
+        summaries.clear();
         if (!fromDate.isEmpty() && !toDate.isEmpty()) {
-            cursor = db.summarizeTransactionsByCategoryAndDate(fromDate, toDate);
+            summaries.addAll(db.summarizeTransactionsByCategoryAndDate(fromDate, toDate));
         } else {
-            cursor = db.summarizeAllTransactionsByCategory();
-        }
-
-        categories.clear();
-        amounts.clear();
-
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                categories.add(cursor.getString(0));
-                amounts.add(cursor.getInt(1));
-            }
-
-            cursor.close();
+            summaries.addAll(db.summarizeAllTransactionsByCategory());
         }
 
         removeExcludedCategories();
         sortCategoriesByAmount();
         updateTotalSum();
 
-        if (categories.isEmpty()) {
-            Toast.makeText(this, "No transactions found for the selected date range", Toast.LENGTH_SHORT).show();
+        if (summaries.isEmpty()) {
+            Toast.makeText(this, R.string.no_transactions_date_range, Toast.LENGTH_SHORT).show();
         }
 
         if (adapter != null) {
@@ -142,35 +128,21 @@ public class TransactionSummary2 extends AppCompatActivity {
     }
 
     private void removeExcludedCategories() {
-        for (int i = categories.size() - 1; i >= 0; i--) {
-            if (isExcludedCategory(categories.get(i))) {
-                categories.remove(i);
-                amounts.remove(i);
+        for (int i = summaries.size() - 1; i >= 0; i--) {
+            if (isExcludedCategory(summaries.get(i).getCategory())) {
+                summaries.remove(i);
             }
         }
     }
 
     private void sortCategoriesByAmount() {
-        List<Pair<String, Integer>> list = new ArrayList<>();
-        for (int i = 0; i < categories.size(); i++) {
-            list.add(new Pair<>(categories.get(i), amounts.get(i)));
-        }
-
-        list.sort((a, b) -> Integer.compare(Math.abs(b.second), Math.abs(a.second)));
-
-        categories.clear();
-        amounts.clear();
-
-        for (Pair<String, Integer> p : list) {
-            categories.add(p.first);
-            amounts.add(p.second);
-        }
+        summaries.sort((a, b) -> Integer.compare(Math.abs(b.getAmount()), Math.abs(a.getAmount())));
     }
 
     private void updateTotalSum() {
         int total = 0;
-        for (int amount : amounts) {
-            total += Math.abs(amount);
+        for (TransactionSummary s : summaries) {
+            total += Math.abs(s.getAmount());
         }
         BigDecimal totalDecimal = BigDecimal.valueOf(total).movePointLeft(2);
         String formattedTotal = NumberFormat.getCurrencyInstance(Locale.US).format(totalDecimal);

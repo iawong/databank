@@ -1,7 +1,7 @@
 package com.example.databank;
 
+import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.database.Cursor;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.Toast;
@@ -16,16 +16,11 @@ import com.example.databank.databinding.ActivitySearchTransactionsBinding;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class SearchTransactionsActivity extends AppCompatActivity {
     private DatabaseHelper db;
-    private ArrayList<Integer> transactionIds;
-    private ArrayList<Integer> accountIds;
-    private ArrayList<String> accountNames;
-    private ArrayList<Integer> transactionAmounts;
-    private ArrayList<String> transactionDescriptions;
-    private ArrayList<String> transactionDates;
-    private ArrayList<String> transactionCategories;
+    private List<Transaction> transactions;
     private SearchTransactionAdapter adapter;
     private String currentQuery = "";
 
@@ -45,24 +40,12 @@ public class SearchTransactionsActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
 
         db = new DatabaseHelper(this);
-        transactionIds = new ArrayList<>();
-        accountIds = new ArrayList<>();
-        accountNames = new ArrayList<>();
-        transactionAmounts = new ArrayList<>();
-        transactionDescriptions = new ArrayList<>();
-        transactionDates = new ArrayList<>();
-        transactionCategories = new ArrayList<>();
+        transactions = new ArrayList<>();
 
         RecyclerView recyclerView = binding.searchResultsRecyclerView;
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         adapter = new SearchTransactionAdapter(this,
-                transactionIds,
-                accountIds,
-                accountNames,
-                transactionAmounts,
-                transactionDescriptions,
-                transactionDates,
-                transactionCategories,
+                transactions,
                 transactionChangeResultLauncher);
         recyclerView.setAdapter(adapter);
 
@@ -79,33 +62,15 @@ public class SearchTransactionsActivity extends AppCompatActivity {
         performSearch("");
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private void performSearch(String keyword) {
-        transactionIds.clear();
-        accountIds.clear();
-        accountNames.clear();
-        transactionAmounts.clear();
-        transactionDescriptions.clear();
-        transactionDates.clear();
-        transactionCategories.clear();
-
-        Cursor cursor = db.searchTransactionsByDescription(keyword);
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                transactionIds.add(cursor.getInt(0));
-                accountIds.add(cursor.getInt(1));
-                transactionAmounts.add(cursor.getInt(2));
-                transactionDescriptions.add(cursor.getString(3));
-                transactionDates.add(cursor.getString(4));
-                transactionCategories.add(cursor.getString(5));
-                accountNames.add(cursor.getString(6));
-            }
-            cursor.close();
-        }
+        transactions.clear();
+        transactions.addAll(db.searchTransactionsByDescription(keyword));
 
         adapter.notifyDataSetChanged();
 
-        if (transactionIds.isEmpty() && !keyword.isEmpty()) {
-            Toast.makeText(this, "No matching transactions found", Toast.LENGTH_SHORT).show();
+        if (transactions.isEmpty() && !keyword.isEmpty()) {
+            Toast.makeText(this, R.string.no_matching_transactions, Toast.LENGTH_SHORT).show();
         }
     }
 

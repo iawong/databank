@@ -1,7 +1,6 @@
 package com.example.databank;
 
 import android.content.Intent;
-import android.database.Cursor;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.Toast;
@@ -20,21 +19,17 @@ import com.example.databank.databinding.ActivityTransactionBinding;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class TransactionActivity extends AppCompatActivity{
     private TransactionAdapter transactionAdapter;
     private DatabaseHelper db;
-    private ArrayList<Integer> transactionIds;
-    private ArrayList<Integer> transactionAmounts;
-    private ArrayList<String> transactionDescriptions;
-    private ArrayList<String> transactionDates;
-    private ArrayList<String> transactionCategories;
+    private List<Transaction> transactions;
     private int accountId;
     private static final int PAGE_SIZE = 10;
     private boolean isLoading = false;
     private int currentOffset = 0;
 
-    // get results from new transaction activity
     private final ActivityResultLauncher<Intent> addTransactionLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             activityResult -> {
@@ -44,7 +39,7 @@ public class TransactionActivity extends AppCompatActivity{
                     Intent data = activityResult.getData();
 
                     if (data == null) {
-                        Toast.makeText(TransactionActivity.this, "Transaction data not found", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(TransactionActivity.this, R.string.transaction_data_not_found, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -64,7 +59,7 @@ public class TransactionActivity extends AppCompatActivity{
                         Intent data = activityResult.getData();
 
                         if (data == null) {
-                            Toast.makeText(TransactionActivity.this, "Transaction data not found", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(TransactionActivity.this, R.string.transaction_data_not_found, Toast.LENGTH_SHORT).show();
                             return;
                         }
 
@@ -73,13 +68,8 @@ public class TransactionActivity extends AppCompatActivity{
                         if (deleteTrans) {
                             int position = data.getIntExtra("transactionPosition", -1);
 
-                            if (position != -1) {
-                                transactionIds.remove(position);
-                                transactionAmounts.remove(position);
-                                transactionDescriptions.remove(position);
-                                transactionDates.remove(position);
-                                transactionCategories.remove(position);
-
+                            if (position != -1 && position < transactions.size()) {
+                                transactions.remove(position);
                                 transactionAdapter.notifyItemRemoved(position);
                             }
                         }
@@ -118,8 +108,6 @@ public class TransactionActivity extends AppCompatActivity{
             addTransactionLauncher.launch(intent);
         });
 
-        // back button to go back to the main activity aka
-        // where all the accounts are
         Button back = binding.backToAccountsButton;
         back.setOnClickListener(v -> goBackToAccounts(accountPosition));
 
@@ -133,20 +121,12 @@ public class TransactionActivity extends AppCompatActivity{
         this.getOnBackPressedDispatcher().addCallback(this, callback);
 
         db = new DatabaseHelper(TransactionActivity.this);
-        transactionIds = new ArrayList<>();
-        transactionAmounts = new ArrayList<>();
-        transactionDescriptions = new ArrayList<>();
-        transactionDates = new ArrayList<>();
-        transactionCategories = new ArrayList<>();
+        transactions = new ArrayList<>();
 
         transactionAdapter = new TransactionAdapter(TransactionActivity.this,
                                                     accountId,
                                                     accountPosition,
-                                                    transactionIds,
-                                                    transactionAmounts,
-                                                    transactionDescriptions,
-                                                    transactionDates,
-                                                    transactionCategories,
+                                                    transactions,
                                                     transactionChangeResultLauncher);
 
         // load the first 10 transactions
@@ -163,8 +143,7 @@ public class TransactionActivity extends AppCompatActivity{
 
                 LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
 
-                if (!isLoading && layoutManager != null && layoutManager.findLastCompletelyVisibleItemPosition() == transactionIds.size() - 1) {
-                    // Load the next page of transactions when reaching the bottom
+                if (!isLoading && layoutManager != null && layoutManager.findLastCompletelyVisibleItemPosition() == transactions.size() - 1) {
                     loadTransactions();
                 }
             }
@@ -181,40 +160,15 @@ public class TransactionActivity extends AppCompatActivity{
         if (isLoading) return;
         isLoading = true;
 
-        Cursor cursor = db.getAccountTransactions(accountId, PAGE_SIZE, currentOffset);
+        List<Transaction> newTransactions = db.getAccountTransactions(accountId, PAGE_SIZE, currentOffset);
 
-        // temp arraylists to store the next page of transactions
-        ArrayList<Integer> newTransactionIds = new ArrayList<>();
-        ArrayList<Integer> newTransactionAmounts = new ArrayList<>();
-        ArrayList<String> newTransactionDescriptions = new ArrayList<>();
-        ArrayList<String> newTransactionDates = new ArrayList<>();
-        ArrayList<String> newTransactionCategories = new ArrayList<>();
-
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                newTransactionIds.add(cursor.getInt(0));
-                newTransactionAmounts.add(cursor.getInt(2));
-                newTransactionDescriptions.add(cursor.getString(3));
-                newTransactionDates.add(cursor.getString(4));
-                newTransactionCategories.add(cursor.getString(5));
-            } while (cursor.moveToNext());
-
-            cursor.close();
-        }
-
-        if (!newTransactionIds.isEmpty()) {
-            transactionIds.addAll(newTransactionIds);
-            transactionAmounts.addAll(newTransactionAmounts);
-            transactionDescriptions.addAll(newTransactionDescriptions);
-            transactionDates.addAll(newTransactionDates);
-            transactionCategories.addAll(newTransactionCategories);
-
-            transactionAdapter.notifyItemRangeInserted(transactionIds.size() - newTransactionIds.size(), newTransactionIds.size());
-            currentOffset += newTransactionIds.size();
-        }
-
-        if (newTransactionIds.isEmpty()) {
-            Toast.makeText(TransactionActivity.this, "No more transactions", Toast.LENGTH_SHORT).show();
+        if (!newTransactions.isEmpty()) {
+            int startPos = transactions.size();
+            transactions.addAll(newTransactions);
+            transactionAdapter.notifyItemRangeInserted(startPos, newTransactions.size());
+            currentOffset += newTransactions.size();
+        } else {
+            Toast.makeText(TransactionActivity.this, R.string.no_more_transactions, Toast.LENGTH_SHORT).show();
         }
 
         isLoading = false;
@@ -230,17 +184,11 @@ public class TransactionActivity extends AppCompatActivity{
      * outside the 10 most recent transactions to anywhere else.
      */
     private void reloadTransactionData() {
-        transactionAdapter.notifyItemRangeRemoved(0, transactionIds.size());
+        int size = transactions.size();
+        transactions.clear();
+        transactionAdapter.notifyItemRangeRemoved(0, size);
 
-        // Reset offset and clear existing data
         currentOffset = 0;
-        transactionIds.clear();
-        transactionAmounts.clear();
-        transactionDescriptions.clear();
-        transactionDates.clear();
-        transactionCategories.clear();
-
-        // Reset pagination state
         isLoading = false;
 
         // Load the first batch of transactions

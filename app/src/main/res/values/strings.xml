@@ -90,4 +90,37 @@
     <string name="search_transactions">Search Transactions</string>
     <string name="search_hint">Search transaction description…</string>
     <string name="account_format">Account: %s</string>
+
+    <string name="no_account_data_found">No account data found</string>
+    <string name="account_could_not_be_added">Account could not be added</string>
+    <string name="account_changed_data_not_found">Account changed data not found</string>
+    <string name="account_to_change_not_found">Account to change not found</string>
+    <string name="transaction_not_found">Transaction not found</string>
+    <string name="unable_to_add_transaction">Unable to add transaction</string>
+    <string name="unable_to_find_account">Unable to find account</string>
+    <string name="unable_to_export_file">Unable to export file</string>
+    <string name="database_file_not_found">Database file not found!</string>
+    <string name="export_failed">Export failed!</string>
+    <string name="could_not_export_database">Could not export database, URI not found</string>
+    <string name="database_exported_successfully">Database exported successfully!</string>
+    <string name="failed_to_export_database">Failed to export database!</string>
+    <string name="database_file_not_found_uri">Database file not found, bad URI</string>
+    <string name="database_imported_successfully">Database imported successfully!</string>
+    <string name="failed_to_import_database">Failed to import database!</string>
+    <string name="no_more_transactions">No more transactions</string>
+    <string name="transaction_data_not_found">Transaction data not found</string>
+    <string name="enter_category_name">Please enter a category name</string>
+    <string name="added_category">Added category: %s</string>
+    <string name="deleted_category">Deleted category</string>
+    <string name="enter_name">Please enter a name</string>
+    <string name="enter_amount">Please enter an amount</string>
+    <string name="enter_day">Please enter a day (1–31)</string>
+    <string name="invalid_amount">Invalid amount</string>
+    <string name="day_must_be_between">Day must be between 1 and 31</string>
+    <string name="invalid_day_number">Invalid day number</string>
+    <string name="error_adding_spending">Error adding expected spending</string>
+    <string name="added_expected_spending">Added expected spending</string>
+    <string name="deleted_expected_spending">Deleted expected spending</string>
+    <string name="no_matching_transactions">No matching transactions found</string>
+    <string name="no_transactions_date_range">No transactions found for the selected date range</string>
 </resources>

@@ -11,22 +11,20 @@ import androidx.annotation.NonNull;
 import androidx.cardview.widget.CardView;
 import androidx.recyclerview.widget.RecyclerView;
 
-import java.util.ArrayList;
+import java.util.List;
 
 public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.ViewHolder> {
     private final Context context;
-    private final ArrayList<Integer> categoryIds;
-    private final ArrayList<String> categoryNames;
+    private final List<Category> categories;
     private final OnCategoryDeleteListener deleteListener;
 
     public interface OnCategoryDeleteListener {
         void onCategoryDelete(int position, int categoryId);
     }
 
-    public CategoryAdapter(Context context, ArrayList<Integer> categoryIds, ArrayList<String> categoryNames, OnCategoryDeleteListener deleteListener) {
+    public CategoryAdapter(Context context, List<Category> categories, OnCategoryDeleteListener deleteListener) {
         this.context = context;
-        this.categoryIds = categoryIds;
-        this.categoryNames = categoryNames;
+        this.categories = categories;
         this.deleteListener = deleteListener;
     }
 
@@ -40,14 +38,19 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.ViewHo
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.categoryName.setText(categoryNames.get(position));
+        Category category = categories.get(position);
+        holder.categoryName.setText(category.getName());
 
-        holder.deleteButton.setOnClickListener(v -> deleteListener.onCategoryDelete(holder.getAdapterPosition(), categoryIds.get(holder.getAdapterPosition())));
+        holder.deleteButton.setOnClickListener(v -> {
+            int pos = holder.getAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION || pos >= categories.size()) return;
+            deleteListener.onCategoryDelete(pos, categories.get(pos).getId());
+        });
     }
 
     @Override
     public int getItemCount() {
-        return categoryNames.size();
+        return categories.size();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

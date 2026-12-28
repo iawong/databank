@@ -3,7 +3,6 @@ package com.example.databank;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -30,6 +29,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * This is the main activity for the app and shows accounts.
@@ -45,9 +45,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
     // for populating the recycler view which goes into the main activity
     private AccountAdapter accountAdapter;
     private DatabaseHelper db;
-    private ArrayList<Integer> accountIds;
-    private ArrayList<String> accountNames;
-    private ArrayList<Integer> accountBalances;
+    private List<Account> accounts;
     private DrawerLayout drawerLayout;
 
     // ActivityResultLauncher for adding accounts
@@ -60,7 +58,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
                     Intent data = activityResult.getData();
 
                     if (data == null) {
-                        Toast.makeText(MainActivity.this, "Account could not be added", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.account_could_not_be_added, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -82,14 +80,14 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
                     Intent data = activityResult.getData();
 
                     if (data == null) {
-                        Toast.makeText(MainActivity.this, "Account changed data not found", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.account_changed_data_not_found, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     int accountPosition = data.getIntExtra("accountPosition", -1);
 
                     if (accountPosition == -1) {
-                        Toast.makeText(MainActivity.this, "Account to change not found", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.account_to_change_not_found, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -110,21 +108,21 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
                     Intent data = activityResult.getData();
 
                     if (data == null) {
-                        Toast.makeText(MainActivity.this, "Transaction not found", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.transaction_not_found, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     int accountPosition = data.getIntExtra("position", -1);
 
                     if (accountPosition == -1) {
-                        Toast.makeText(MainActivity.this, "Unable to add transaction", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.unable_to_add_transaction, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     int accountId = data.getIntExtra("accountId", -1);
 
                     if (accountId == -1) {
-                        Toast.makeText(MainActivity.this, "Unable to find account", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.unable_to_find_account, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -143,7 +141,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
                     Intent data = activityResult.getData();
 
                     if (data == null) {
-                        Toast.makeText(MainActivity.this, "Unable to export file", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.unable_to_export_file, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -165,7 +163,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
                     Intent data = activityResult.getData();
 
                     if (data == null) {
-                        Toast.makeText(MainActivity.this, "Unable to export file", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.unable_to_export_file, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -245,17 +243,13 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
         });
 
         db = new DatabaseHelper(MainActivity.this);
-        accountIds = new ArrayList<>();
-        accountNames = new ArrayList<>();
-        accountBalances = new ArrayList<>();
+        accounts = new ArrayList<>();
 
         storeAccountData();
 
         // account adapter to handle account and transaction changes
         accountAdapter = new AccountAdapter(MainActivity.this,
-                                            accountIds,
-                                            accountNames,
-                                            accountBalances,
+                                            accounts,
                                             transactionResultLauncher,
                                             accountChangeResultLauncher,
                                             MainActivity.this);
@@ -269,20 +263,12 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
      * the most up-to-date information
      */
     private void storeAccountData() {
-        Cursor cursor = db.getAllAccounts();
+        accounts.clear();
+        accounts.addAll(db.getAllAccounts());
 
-        // TODO: use background image for no accounts instead of toast
-        if (cursor.getCount() == 0) {
-            Toast.makeText(MainActivity.this, "No account data found", Toast.LENGTH_SHORT).show();
-        } else {
-            while (cursor.moveToNext()) {
-                accountIds.add(cursor.getInt(0));
-                accountNames.add(cursor.getString(1));
-                accountBalances.add(cursor.getInt(2));
-            }
+        if (accounts.isEmpty()) {
+            Toast.makeText(MainActivity.this, R.string.no_account_data_found, Toast.LENGTH_SHORT).show();
         }
-
-        cursor.close();
     }
 
     /**
@@ -291,14 +277,12 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
      * @param accountId account id of the account to grab new balance for
      */
     private void reloadAccount(int position, int accountId) {
-        Cursor cursor = db.getAccount(accountId);
+        Account account = db.getAccount(accountId);
 
-        if (cursor.getCount() == 0) {
-            Toast.makeText(MainActivity.this, "No account data found", Toast.LENGTH_SHORT).show();
+        if (account == null) {
+            Toast.makeText(MainActivity.this, R.string.no_account_data_found, Toast.LENGTH_SHORT).show();
         } else {
-            cursor.moveToFirst();
-
-            accountBalances.set(position, cursor.getInt(2));
+            accounts.set(position, account);
             accountAdapter.notifyItemChanged(position);
         }
     }
@@ -309,13 +293,8 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
      * @param accountName account name of new account
      */
     private void insertItemIntoAccounts(int accountId, String accountName) {
-        accountIds.add(accountId);
-        accountNames.add(accountName);
-        accountBalances.add(0);
-
-        // Notify the adapter of the changes
-        // accountIds size - 1 should be the position/index of the new account
-        accountAdapter.notifyItemInserted(accountIds.size() - 1);
+        accounts.add(new Account(accountId, accountName, 0));
+        accountAdapter.notifyItemInserted(accounts.size() - 1);
     }
 
     /**
@@ -324,27 +303,17 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
      * @param changedAccName the changed account name
      */
     private void updateAccount(int position, String changedAccName) {
-        accountNames.set(position, changedAccName);
-
+        Account account = accounts.get(position);
+        accounts.set(position, new Account(account.getId(), changedAccName, account.getBalance()));
         accountAdapter.notifyItemChanged(position);
     }
 
-    /**
-     * close the database when closing the app
-     */
     @Override
     protected void onDestroy() {
         super.onDestroy();
-
-        // close the database connection when the app is closed
         if (db != null) db.close();
     }
 
-    /**
-     * delete account
-     * @param position account position
-     * @param accountId account id
-     */
     @Override
     public void onAccountDelete(int position, int accountId) {
         View alertView = getLayoutInflater().inflate(R.layout.alert_dialog, null);
@@ -360,9 +329,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
         positiveButton.setOnClickListener(v -> {
             db.deleteAccount(accountId);
 
-            accountIds.remove(position);
-            accountNames.remove(position);
-            accountBalances.remove(position);
+            accounts.remove(position);
             accountAdapter.notifyItemRemoved(position);
 
             dialog.dismiss();
@@ -377,26 +344,15 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
         }
     }
 
-    /**
-     * not used
-     * @param position transaction position
-     * @param accountId account id
-     * @param transactionId transaction id
-     * @param amount transaction amount
-     */
     @Override
     public void onTransactionDelete(int position, int accountId, int transactionId, int amount) {}
 
-    /**
-     * Creates the delete all alert view
-     */
     private void deleteAllAlertView() {
         View alertView = getLayoutInflater().inflate(R.layout.alert_dialog, null);
 
         Button positiveButton = alertView.findViewById(R.id.alertPositiveButton);
         Button negativeButton = alertView.findViewById(R.id.alertNegativeButton);
 
-        // alert dialog to confirm if the user wants to delete all
         AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
                 .setView(alertView)
                 .setCancelable(false)
@@ -405,11 +361,9 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
         positiveButton.setOnClickListener(v -> {
             db.deleteAll();
 
-            int numDeletedAccounts = accountIds.size();
+            int numDeletedAccounts = accounts.size();
 
-            accountIds.clear();
-            accountNames.clear();
-            accountBalances.clear();
+            accounts.clear();
             accountAdapter.notifyItemRangeRemoved(0, numDeletedAccounts);
 
             dialog.dismiss();
@@ -432,7 +386,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
             File dbFile = getDatabasePath(db.getDatabaseName());
 
             if (!dbFile.exists()) {
-                Toast.makeText(MainActivity.this, "Database file not found!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, R.string.database_file_not_found, Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -444,7 +398,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
             exportDatabaseResultLauncher.launch(saveDatabaseFile);
         } catch (Exception e) {
             Log.e("MainActivity.exportDatabase", "Error exporting database file", null);
-            Toast.makeText(MainActivity.this, "Export failed!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(MainActivity.this, R.string.export_failed, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -459,7 +413,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
             OutputStream outputStream = getContentResolver().openOutputStream(uri);
 
             if (outputStream == null) {
-                Toast.makeText(MainActivity.this, "Could not export database, URI not found", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, R.string.could_not_export_database, Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -472,10 +426,10 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
             inputStream.close();
             outputStream.close();
 
-            Toast.makeText(this, "Database exported successfully!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.database_exported_successfully, Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Log.e("MainActivity.saveDatabaseToUri", "Error exporting database file", null);
-            Toast.makeText(MainActivity.this, "Failed to export database!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(MainActivity.this, R.string.failed_to_export_database, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -500,7 +454,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
             OutputStream outputStream = Files.newOutputStream(dbFile.toPath());
 
             if (inputStream == null) {
-                Toast.makeText(MainActivity.this, "Database file not found, bad URI", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, R.string.database_file_not_found_uri, Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -516,13 +470,13 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
             inputStream.close();
             outputStream.close();
 
-            Toast.makeText(this, "Database imported successfully!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.database_imported_successfully, Toast.LENGTH_SHORT).show();
 
-            recreate(); // Restart the activity to reload data
+            recreate();
             db = new DatabaseHelper(MainActivity.this);
         } catch (Exception e) {
             Log.e("MainActivity.replaceDatabase", "Error replacing database file", null);
-            Toast.makeText(this, "Failed to import database!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.failed_to_import_database, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -557,10 +511,8 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
     @SuppressLint("NotifyDataSetChanged")
     private void recalculateBalances() {
         db.recalculateAllAccountBalances();
-        accountIds.clear();
-        accountNames.clear();
-        accountBalances.clear();
-        storeAccountData();
+        accounts.clear();
+        accounts.addAll(db.getAllAccounts());
         accountAdapter.notifyDataSetChanged();
     }
 

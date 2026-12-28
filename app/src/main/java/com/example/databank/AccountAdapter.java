@@ -16,7 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -24,24 +24,18 @@ import java.util.Locale;
  */
 public class AccountAdapter extends RecyclerView.Adapter<AccountAdapter.ViewHolder> {
     private final Context context;
-    private final ArrayList<Integer> accountIds;
-    private final ArrayList<String> accountNames;
-    private final ArrayList<Integer> accountBalances;
+    private final List<Account> accounts;
     private final ActivityResultLauncher<Intent> transactionResultLauncher;
     private final ActivityResultLauncher<Intent> accountChangeResultLauncher;
     private final OnDeleteListener deleteListener;
 
     public AccountAdapter (Context context,
-                           ArrayList<Integer> accountIds,
-                           ArrayList<String> accountNames,
-                           ArrayList<Integer> accountBalances,
+                           List<Account> accounts,
                            ActivityResultLauncher<Intent> transactionResultLauncher,
                            ActivityResultLauncher<Intent> accountChangeResultLauncher,
                            OnDeleteListener deleteListener) {
         this.context = context;
-        this.accountIds = accountIds;
-        this.accountNames = accountNames;
-        this.accountBalances = accountBalances;
+        this.accounts = accounts;
         this.transactionResultLauncher = transactionResultLauncher;
         this.accountChangeResultLauncher = accountChangeResultLauncher;
         this.deleteListener = deleteListener;
@@ -57,10 +51,11 @@ public class AccountAdapter extends RecyclerView.Adapter<AccountAdapter.ViewHold
     }
 
     @Override
-    public void onBindViewHolder(@NonNull AccountAdapter.ViewHolder holder, int position) {
-        holder.accountName.setText(String.valueOf(accountNames.get(position)));
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        Account account = accounts.get(position);
+        holder.accountName.setText(String.valueOf(account.getName()));
 
-        int balanceInCents = accountBalances.get(position);
+        int balanceInCents = account.getBalance();
         BigDecimal balanceDisplay = BigDecimal.valueOf(balanceInCents).movePointLeft(2);
         String formattedBalance = NumberFormat.getCurrencyInstance(Locale.US).format(balanceDisplay);
 
@@ -89,29 +84,37 @@ public class AccountAdapter extends RecyclerView.Adapter<AccountAdapter.ViewHold
         });
 
         holder.editButton.setOnClickListener(v -> {
+            int pos = holder.getAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION || pos >= accounts.size()) return;
+            Account acc = accounts.get(pos);
             Intent changeAccountDetails = new Intent(context, EditAccountActivity.class);
-            changeAccountDetails.putExtra("accountId", accountIds.get(holder.getAdapterPosition()));
-            changeAccountDetails.putExtra("accountName", accountNames.get(holder.getAdapterPosition()));
-            changeAccountDetails.putExtra("position", holder.getAdapterPosition());
+            changeAccountDetails.putExtra("accountId", acc.getId());
+            changeAccountDetails.putExtra("accountName", acc.getName());
+            changeAccountDetails.putExtra("position", pos);
             accountChangeResultLauncher.launch(changeAccountDetails);
         });
 
         holder.deleteButton.setOnClickListener(v -> {
-            // TODO: I think this can be removed and a private method in the account adapter can be used.
-            deleteListener.onAccountDelete(holder.getAdapterPosition(), accountIds.get(holder.getAdapterPosition()));
+            int pos = holder.getAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION || pos >= accounts.size()) return;
+            Account acc = accounts.get(pos);
+            deleteListener.onAccountDelete(pos, acc.getId());
         });
 
         holder.cardView.setOnClickListener(v -> {
+            int pos = holder.getAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION || pos >= accounts.size()) return;
+            Account acc = accounts.get(pos);
             Intent viewTransactions = new Intent(context, TransactionActivity.class);
-            viewTransactions.putExtra("accountPosition", holder.getAdapterPosition());
-            viewTransactions.putExtra("accountId", accountIds.get(holder.getAdapterPosition()));
+            viewTransactions.putExtra("accountPosition", pos);
+            viewTransactions.putExtra("accountId", acc.getId());
             transactionResultLauncher.launch(viewTransactions);
         });
     }
 
     @Override
     public int getItemCount() {
-        return accountNames.size();
+        return accounts.size();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

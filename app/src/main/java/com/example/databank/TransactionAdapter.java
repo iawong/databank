@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -25,52 +25,28 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
     private final Context context;
     private final int accountId;
     private final int accountPosition;
-    private final ArrayList<Integer> accountIds;
-    private final ArrayList<Integer> transactionIds;
-    private final ArrayList<Integer> transactionAmounts;
-    private final ArrayList<String> transactionDescriptions;
-    private final ArrayList<String> transactionDates;
-    private final ArrayList<String> transactionCategories;
+    private final List<Transaction> transactions;
     private final ActivityResultLauncher<Intent> transactionChangeResultLauncher;
 
     public TransactionAdapter (Context context,
                                int accountId,
                                int accountPosition,
-                               ArrayList<Integer> transactionIds,
-                               ArrayList<Integer> transactionAmounts,
-                               ArrayList<String> transactionDescriptions,
-                               ArrayList<String> transactionDates,
-                               ArrayList<String> transactionCategories,
+                               List<Transaction> transactions,
                                ActivityResultLauncher<Intent> transactionChangeResultLauncher) {
         this.context = context;
         this.accountId = accountId;
         this.accountPosition = accountPosition;
-        this.accountIds = null;
-        this.transactionIds = transactionIds;
-        this.transactionAmounts = transactionAmounts;
-        this.transactionDescriptions = transactionDescriptions;
-        this.transactionDates = transactionDates;
-        this.transactionCategories = transactionCategories;
+        this.transactions = transactions;
         this.transactionChangeResultLauncher = transactionChangeResultLauncher;
     }
 
     public TransactionAdapter (Context context,
-                               ArrayList<Integer> accountIds,
-                               ArrayList<Integer> transactionIds,
-                               ArrayList<Integer> transactionAmounts,
-                               ArrayList<String> transactionDescriptions,
-                               ArrayList<String> transactionDates,
-                               ArrayList<String> transactionCategories,
+                               List<Transaction> transactions,
                                ActivityResultLauncher<Intent> transactionChangeResultLauncher) {
         this.context = context;
         this.accountId = -1;
         this.accountPosition = -1;
-        this.accountIds = accountIds;
-        this.transactionIds = transactionIds;
-        this.transactionAmounts = transactionAmounts;
-        this.transactionDescriptions = transactionDescriptions;
-        this.transactionDates = transactionDates;
-        this.transactionCategories = transactionCategories;
+        this.transactions = transactions;
         this.transactionChangeResultLauncher = transactionChangeResultLauncher;
     }
 
@@ -85,7 +61,8 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        int amountInCents = transactionAmounts.get(position);
+        Transaction transaction = transactions.get(position);
+        int amountInCents = transaction.getAmount();
         BigDecimal amount = BigDecimal.valueOf(Math.abs(amountInCents)).movePointLeft(2);
         String formattedAmount = NumberFormat.getCurrencyInstance(Locale.US).format(amount);
 
@@ -99,33 +76,34 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
 
         holder.transactionAmount.setText(formattedAmount);
 
-        String description = String.valueOf(transactionDescriptions.get(position));
+        String description = transaction.getDescription();
         String descriptionPreview;
 
-        if (description.length() >= 20) {
+        if (description != null && description.length() >= 20) {
             descriptionPreview = description.substring(0, 20) + "...";
         } else {
             descriptionPreview = description;
         }
 
         holder.transactionDescription.setText(descriptionPreview);
-        holder.transactionDate.setText(String.valueOf(transactionDates.get(position)));
-        holder.transactionCategory.setText(String.valueOf(transactionCategories.get(position)));
+        holder.transactionDate.setText(String.valueOf(transaction.getDate()));
+        holder.transactionCategory.setText(String.valueOf(transaction.getCategory()));
 
         holder.cardView.setOnClickListener(v -> {
             int pos = holder.getAdapterPosition();
-            if (pos == RecyclerView.NO_POSITION || pos >= transactionIds.size()) {
+            if (pos == RecyclerView.NO_POSITION || pos >= transactions.size()) {
                 return;
             }
 
-            int currentAccountId = (accountIds != null && pos < accountIds.size()) ? accountIds.get(pos) : accountId;
+            Transaction t = transactions.get(pos);
+            int currentAccountId = t.getAccountId() != 0 ? t.getAccountId() : accountId;
             Intent changeTransactionDetails = new Intent(context, EditTransactionActivity.class);
             changeTransactionDetails.putExtra("accountId", currentAccountId);
-            changeTransactionDetails.putExtra("transactionId", transactionIds.get(pos));
-            changeTransactionDetails.putExtra("transactionAmount", transactionAmounts.get(pos));
-            changeTransactionDetails.putExtra("transactionDescription", transactionDescriptions.get(pos));
-            changeTransactionDetails.putExtra("transactionDate", transactionDates.get(pos));
-            changeTransactionDetails.putExtra("transactionCategory", transactionCategories.get(pos));
+            changeTransactionDetails.putExtra("transactionId", t.getId());
+            changeTransactionDetails.putExtra("transactionAmount", t.getAmount());
+            changeTransactionDetails.putExtra("transactionDescription", t.getDescription());
+            changeTransactionDetails.putExtra("transactionDate", t.getDate());
+            changeTransactionDetails.putExtra("transactionCategory", t.getCategory());
             changeTransactionDetails.putExtra("accountPosition", accountPosition);
             changeTransactionDetails.putExtra("transactionPosition", pos);
             transactionChangeResultLauncher.launch(changeTransactionDetails);
@@ -134,7 +112,7 @@ public class TransactionAdapter extends RecyclerView.Adapter<TransactionAdapter.
 
     @Override
     public int getItemCount() {
-        return transactionAmounts.size();
+        return transactions.size();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder{

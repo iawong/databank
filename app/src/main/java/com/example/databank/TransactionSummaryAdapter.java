@@ -13,7 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -21,18 +21,16 @@ import java.util.Locale;
  */
 public class TransactionSummaryAdapter extends RecyclerView.Adapter<TransactionSummaryAdapter.ViewHolder> {
     private final Context context;
-    private final ArrayList<String> categories;
-    private final ArrayList<Integer> amounts;
+    private final List<TransactionSummary> summaries;
     private final OnCategoryClickListener listener;
 
     public interface OnCategoryClickListener {
         void onCategoryClick(String category);
     }
 
-    public TransactionSummaryAdapter(Context context, ArrayList<String> categories, ArrayList<Integer> amounts, OnCategoryClickListener listener) {
+    public TransactionSummaryAdapter(Context context, List<TransactionSummary> summaries, OnCategoryClickListener listener) {
         this.context = context;
-        this.categories = categories;
-        this.amounts = amounts;
+        this.summaries = summaries;
         this.listener = listener;
     }
 
@@ -46,15 +44,16 @@ public class TransactionSummaryAdapter extends RecyclerView.Adapter<TransactionS
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        String category = categories.get(position);
+        TransactionSummary summary = summaries.get(position);
+        String category = summary.getCategory();
         holder.summaryCategory.setText(category);
 
-        int amountInCents = amounts.get(position);
+        int amountInCents = summary.getAmount();
         int absAmountInCents = Math.abs(amountInCents);
 
         int totalSpend = 0;
-        for (int amt : amounts) {
-            totalSpend += Math.abs(amt);
+        for (TransactionSummary s : summaries) {
+            totalSpend += Math.abs(s.getAmount());
         }
 
         float percentage = (totalSpend == 0) ? 0f : ((float) absAmountInCents / totalSpend * 100f);
@@ -78,7 +77,7 @@ public class TransactionSummaryAdapter extends RecyclerView.Adapter<TransactionS
 
     @Override
     public int getItemCount() {
-        return categories.size();
+        return summaries.size();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

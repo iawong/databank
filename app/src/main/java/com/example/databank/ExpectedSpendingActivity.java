@@ -1,6 +1,6 @@
 package com.example.databank;
 
-import android.database.Cursor;
+import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -20,17 +20,16 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class ExpectedSpendingActivity extends AppCompatActivity implements ExpectedSpendingAdapter.OnSpendingDeleteListener {
     private DatabaseHelper db;
-    private ArrayList<Integer> spendingIds;
-    private ArrayList<String> spendingNames;
-    private ArrayList<Integer> spendingAmounts;
-    private ArrayList<Integer> spendingDays;
+    private List<ExpectedSpending> spendings;
     private ExpectedSpendingAdapter adapter;
     private TextView totalSpendingText;
 
+    @SuppressLint("NotifyDataSetChanged")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -38,10 +37,7 @@ public class ExpectedSpendingActivity extends AppCompatActivity implements Expec
         setContentView(binding.getRoot());
 
         db = new DatabaseHelper(this);
-        spendingIds = new ArrayList<>();
-        spendingNames = new ArrayList<>();
-        spendingAmounts = new ArrayList<>();
-        spendingDays = new ArrayList<>();
+        spendings = new ArrayList<>();
 
         totalSpendingText = binding.totalSpendingsText;
 
@@ -49,7 +45,7 @@ public class ExpectedSpendingActivity extends AppCompatActivity implements Expec
 
         RecyclerView recyclerView = binding.spendingsRecyclerView;
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new ExpectedSpendingAdapter(this, spendingIds, spendingNames, spendingAmounts, spendingDays, this);
+        adapter = new ExpectedSpendingAdapter(this, spendings, this);
         recyclerView.setAdapter(adapter);
 
         updateTotalSum();
@@ -116,19 +112,19 @@ public class ExpectedSpendingActivity extends AppCompatActivity implements Expec
             String dayStr = dateInput.getText().toString().trim();
 
             if (name.isEmpty()) {
-                nameLayout.setError("Please enter a name");
+                nameLayout.setError(getString(R.string.enter_name));
                 return;
             }
             nameLayout.setError(null);
 
             if (amountStr.isEmpty()) {
-                amountLayout.setError("Please enter an amount");
+                amountLayout.setError(getString(R.string.enter_amount));
                 return;
             }
             amountLayout.setError(null);
 
             if (dayStr.isEmpty()) {
-                dateLayout.setError("Please enter a day (1-31)");
+                dateLayout.setError(getString(R.string.enter_day));
                 return;
             }
             dateLayout.setError(null);
@@ -138,18 +134,18 @@ public class ExpectedSpendingActivity extends AppCompatActivity implements Expec
             try {
                 amount = Integer.parseInt(amountStr);
             } catch (NumberFormatException e) {
-                Toast.makeText(this, "Invalid amount", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.invalid_amount, Toast.LENGTH_SHORT).show();
                 return;
             }
 
             try {
                 day = Integer.parseInt(dayStr);
                 if (day < 1 || day > 31) {
-                    dateLayout.setError("Day must be between 1 and 31");
+                    dateLayout.setError(getString(R.string.day_must_be_between));
                     return;
                 }
             } catch (NumberFormatException e) {
-                dateLayout.setError("Invalid day number");
+                dateLayout.setError(getString(R.string.invalid_day_number));
                 return;
             }
             dateLayout.setError(null);
@@ -157,49 +153,42 @@ public class ExpectedSpendingActivity extends AppCompatActivity implements Expec
             long id = db.addExpectedSpending(name, amount, day);
             if (id != -1) {
                 loadSpending();
-                int position;
+                int position = -1;
 
-                try {
-                    position = spendingIds.indexOf((int)id);
-                } catch (Exception e) {
-                    Toast.makeText(this, "Error adding expected spending", Toast.LENGTH_SHORT).show();
-                    return;
+                for (int i = 0; i < spendings.size(); i++) {
+                    if (spendings.get(i).getId() == (int) id) {
+                        position = i;
+                        break;
+                    }
                 }
 
-                adapter.notifyItemInserted(position);
+                if (position != -1) {
+                    adapter.notifyItemInserted(position);
+                } else {
+                    @SuppressLint("NotifyDataSetChanged")
+                    boolean unused = true;
+                    adapter.notifyDataSetChanged();
+                }
                 updateTotalSum();
 
                 nameInput.setText("");
                 amountInput.setText(getString(R.string.default_currency));
                 dateInput.setText("");
-                Toast.makeText(this, "Added expected spending", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.added_expected_spending, Toast.LENGTH_SHORT).show();
             }
         });
     }
 
     private void loadSpending() {
-        Cursor cursor = db.getAllExpectedSpending();
-        spendingIds.clear();
-        spendingNames.clear();
-        spendingAmounts.clear();
-        spendingDays.clear();
-
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                spendingIds.add(cursor.getInt(0));
-                spendingNames.add(cursor.getString(1));
-                spendingAmounts.add(cursor.getInt(2));
-                spendingDays.add(cursor.getInt(3));
-            }
-            cursor.close();
-        }
+        spendings.clear();
+        spendings.addAll(db.getAllExpectedSpending());
     }
 
     private void updateTotalSum() {
         int total = 0;
 
-        for (int amt : spendingAmounts) {
-            total += amt;
+        for (ExpectedSpending s : spendings) {
+            total += s.getAmount();
         }
 
         BigDecimal totalDecimal = BigDecimal.valueOf(total).movePointLeft(2);
@@ -211,12 +200,9 @@ public class ExpectedSpendingActivity extends AppCompatActivity implements Expec
     @Override
     public void onSpendingDelete(int position, int spendingId) {
         db.deleteExpectedSpending(spendingId);
-        spendingIds.remove(position);
-        spendingNames.remove(position);
-        spendingAmounts.remove(position);
-        spendingDays.remove(position);
+        spendings.remove(position);
         adapter.notifyItemRemoved(position);
         updateTotalSum();
-        Toast.makeText(this, "Deleted expected spending", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.deleted_expected_spending, Toast.LENGTH_SHORT).show();
     }
 }

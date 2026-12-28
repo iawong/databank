@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * This class creates the account and transactions database and
@@ -172,11 +173,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         // grab the account row by accountId and add transaction amount to the account balance
-        Cursor account = getAccount(accountId);
-        account.moveToFirst();
-        int balance = account.getInt(2) + amount;
-        updateAccountBalance(accountId, balance);
-        account.close();
+        Account account = getAccount(accountId);
+        if (account != null) {
+            int balance = account.getBalance() + amount;
+            updateAccountBalance(accountId, balance);
+        }
         return resultCode;
     }
 
@@ -213,10 +214,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     void updateTransaction(int accountId, int transactionId, int newAmount, String description, String date, String category) {
         SQLiteDatabase db = this.getWritableDatabase();
         ContentValues values = new ContentValues();
-        Cursor transaction = getTransactionAmount(accountId, transactionId);
-
-        transaction.moveToFirst();
-        int curAmount = transaction.getInt(0);
+        int curAmount = getTransactionAmount(accountId, transactionId);
 
         values.put(COLUMN_TRANSACTION_AMOUNT, newAmount);
         values.put(COLUMN_TRANSACTION_DESCRIPTION, description);
@@ -232,11 +230,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         // grab the account row by accountId and add transaction newAmount to the account balance
-        Cursor account = getAccount(accountId);
-        account.moveToFirst();
-        int balance = account.getInt(2) + newAmount - curAmount;
-        updateAccountBalance(accountId, balance);
-        account.close();
+        Account account = getAccount(accountId);
+        if (account != null) {
+            int balance = account.getBalance() + newAmount - curAmount;
+            updateAccountBalance(accountId, balance);
+        }
     }
 
     void deleteAccount(int accountId) {
@@ -277,11 +275,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         // grab the account row by accountId and subtract the transaction amount from the account balance
-        Cursor account = getAccount(accountId);
-        account.moveToFirst();
-        int balance = account.getInt(2) - amount;
-        updateAccountBalance(accountId, balance);
-        account.close();
+        Account account = getAccount(accountId);
+        if (account != null) {
+            int balance = account.getBalance() - amount;
+            updateAccountBalance(accountId, balance);
+        }
     }
 
     void deleteAll() {
@@ -304,52 +302,93 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
-    Cursor getAllAccounts() {
+    List<Account> getAllAccounts() {
+        List<Account> accounts = new ArrayList<>();
         String query = "SELECT * FROM " + TABLE_NAME_ACCOUNT;
-        return executeQuery(query);
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        if (db != null) {
+            try (Cursor cursor = db.rawQuery(query, null)) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_ID));
+                    String name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_NAME));
+                    int balance = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_BALANCE));
+                    accounts.add(new Account(id, name, balance));
+                }
+            }
+        }
+        return accounts;
     }
 
-    Cursor getAccount(int accountId) {
+    Account getAccount(int accountId) {
         String query = "SELECT * FROM " + TABLE_NAME_ACCOUNT +
                 " WHERE " + COLUMN_ACCOUNT_ID + " = ? ";
         SQLiteDatabase db = this.getReadableDatabase();
 
         if (db != null) {
-            return db.rawQuery(query, new String[] {String.valueOf(accountId)});
+            try (Cursor cursor = db.rawQuery(query, new String[] {String.valueOf(accountId)})) {
+                if (cursor.moveToFirst()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_ID));
+                    String name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_NAME));
+                    int balance = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_BALANCE));
+                    return new Account(id, name, balance);
+                }
+            }
         }
 
         return null;
     }
 
-    Cursor getAccountTransactions(int accountId, int limit, int offset) {
+    List<Transaction> getAccountTransactions(int accountId, int limit, int offset) {
+        List<Transaction> transactions = new ArrayList<>();
         String query = "SELECT * FROM " + TABLE_NAME_TRANSACTION +
                 " WHERE " + COLUMN_ACCOUNT_ID + " = ? " +
                 " ORDER BY " + COLUMN_TRANSACTION_DATE + " DESC " +
                 " LIMIT ? OFFSET ?";
         SQLiteDatabase db = this.getReadableDatabase();
 
-        Cursor cursor = null;
-
         if (db != null) {
-            cursor = db.rawQuery(query, new String[] {
+            try (Cursor cursor = db.rawQuery(query, new String[] {
                     String.valueOf(accountId),
                     String.valueOf(limit),
                     String.valueOf(offset)
-            });
+            })) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_ID));
+                    int accId = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_ID));
+                    int amount = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_AMOUNT));
+                    String desc = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_DESCRIPTION));
+                    String date = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_DATE));
+                    String cat = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_CATEGORY));
+                    transactions.add(new Transaction(id, accId, null, amount, desc, date, cat));
+                }
+            }
         }
 
-        return cursor;
+        return transactions;
     }
 
-    Cursor summarizeAllTransactionsByCategory() {
+    List<TransactionSummary> summarizeAllTransactionsByCategory() {
+        List<TransactionSummary> summaries = new ArrayList<>();
         String query = "SELECT " + COLUMN_TRANSACTION_CATEGORY + ", SUM(" + COLUMN_TRANSACTION_AMOUNT + ") " +
                 " FROM " + TABLE_NAME_TRANSACTION +
                 " WHERE " + COLUMN_TRANSACTION_AMOUNT + " < 0" +
                 " GROUP BY " + COLUMN_TRANSACTION_CATEGORY;
-        return executeQuery(query);
+        SQLiteDatabase db = this.getReadableDatabase();
+        if (db != null) {
+            try (Cursor cursor = db.rawQuery(query, null)) {
+                while (cursor.moveToNext()) {
+                    String category = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_CATEGORY));
+                    int amount = cursor.getInt(1);
+                    summaries.add(new TransactionSummary(category, amount));
+                }
+            }
+        }
+        return summaries;
     }
 
-    Cursor summarizeTransactionsByCategoryAndDate(String from, String to) {
+    List<TransactionSummary> summarizeTransactionsByCategoryAndDate(String from, String to) {
+        List<TransactionSummary> summaries = new ArrayList<>();
         String query = "SELECT " + COLUMN_TRANSACTION_CATEGORY + ", SUM(" + COLUMN_TRANSACTION_AMOUNT + ") " +
                 " FROM " + TABLE_NAME_TRANSACTION +
                 " WHERE " + COLUMN_TRANSACTION_DATE + " >= ?" +
@@ -357,83 +396,95 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 " AND " + COLUMN_TRANSACTION_AMOUNT + " < 0" +
                 " GROUP BY " + COLUMN_TRANSACTION_CATEGORY;
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = null;
 
         if (db != null) {
-            cursor = db.rawQuery(query, new String[]{from, to});
+            try (Cursor cursor = db.rawQuery(query, new String[]{from, to})) {
+                while (cursor.moveToNext()) {
+                    String category = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_CATEGORY));
+                    int amount = cursor.getInt(1);
+                    summaries.add(new TransactionSummary(category, amount));
+                }
+            }
         }
 
-        return cursor;
+        return summaries;
     }
 
-    Cursor getTransactionsByCategoryAndDate(String category, String from, String to) {
+    List<Transaction> getTransactionsByCategoryAndDate(String category, String from, String to) {
+        List<Transaction> transactions = new ArrayList<>();
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = null;
         if (db != null) {
+            String query;
+            String[] args;
             if (from != null && !from.isEmpty() && to != null && !to.isEmpty()) {
-                String query = "SELECT * FROM " + TABLE_NAME_TRANSACTION +
+                query = "SELECT * FROM " + TABLE_NAME_TRANSACTION +
                         " WHERE " + COLUMN_TRANSACTION_CATEGORY + " = ?" +
                         " AND " + COLUMN_TRANSACTION_DATE + " >= ?" +
                         " AND " + COLUMN_TRANSACTION_DATE + " <= ?" +
                         " ORDER BY " + COLUMN_TRANSACTION_DATE + " DESC";
-                cursor = db.rawQuery(query, new String[]{category, from, to});
+                args = new String[]{category, from, to};
             } else {
-                String query = "SELECT * FROM " + TABLE_NAME_TRANSACTION +
+                query = "SELECT * FROM " + TABLE_NAME_TRANSACTION +
                         " WHERE " + COLUMN_TRANSACTION_CATEGORY + " = ?" +
                         " ORDER BY " + COLUMN_TRANSACTION_DATE + " DESC";
-                cursor = db.rawQuery(query, new String[]{category});
+                args = new String[]{category};
+            }
+            try (Cursor cursor = db.rawQuery(query, args)) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_ID));
+                    int accId = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_ID));
+                    int amount = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_AMOUNT));
+                    String desc = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_DESCRIPTION));
+                    String date = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_DATE));
+                    String cat = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_CATEGORY));
+                    transactions.add(new Transaction(id, accId, null, amount, desc, date, cat));
+                }
             }
         }
-        return cursor;
+        return transactions;
     }
 
-    Cursor getTransactionAmount(int accountId, int transactionId) {
+    int getTransactionAmount(int accountId, int transactionId) {
         String query = "SELECT " + COLUMN_TRANSACTION_AMOUNT +
                 " FROM " + TABLE_NAME_TRANSACTION +
                 " WHERE " + COLUMN_TRANSACTION_ID + " = ?" +
                 " AND " + COLUMN_ACCOUNT_ID + " = ?";
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = null;
 
         if (db != null) {
-            cursor = db.rawQuery(query, new String[]{
+            try (Cursor cursor = db.rawQuery(query, new String[]{
                     String.valueOf(transactionId),
-                    String.valueOf(accountId)});
-        }
-
-        return cursor;
-    }
-
-    /**
-     * Returns a cursor object with the query results from the SQL
-     * @param sql the SQL string to execute
-     * @return a cursor object containing the query results
-     */
-    Cursor executeQuery(String sql) {
-        SQLiteDatabase db = this.getReadableDatabase();
-
-        Cursor cursor = null;
-
-        if (db != null) {
-            cursor = db.rawQuery(sql, null);
-        }
-
-        return cursor;
-    }
-
-    Cursor getAllCategories() {
-        String query = "SELECT * FROM " + TABLE_NAME_CATEGORY + " ORDER BY " + COLUMN_CATEGORY_NAME + " ASC";
-        return executeQuery(query);
-    }
-
-    ArrayList<String> getAllCategoryNames() {
-        ArrayList<String> names = new ArrayList<>();
-        Cursor cursor = getAllCategories();
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                names.add(cursor.getString(1));
+                    String.valueOf(accountId)})) {
+                if (cursor.moveToFirst()) {
+                    return cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_AMOUNT));
+                }
             }
-            cursor.close();
+        }
+
+        return 0;
+    }
+
+    List<Category> getAllCategories() {
+        List<Category> categories = new ArrayList<>();
+        String query = "SELECT * FROM " + TABLE_NAME_CATEGORY + " ORDER BY " + COLUMN_CATEGORY_NAME + " ASC";
+        SQLiteDatabase db = this.getReadableDatabase();
+        if (db != null) {
+            try (Cursor cursor = db.rawQuery(query, null)) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_CATEGORY_ID));
+                    String name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CATEGORY_NAME));
+                    categories.add(new Category(id, name));
+                }
+            }
+        }
+        return categories;
+    }
+
+    List<String> getAllCategoryNames() {
+        List<String> names = new ArrayList<>();
+        List<Category> categories = getAllCategories();
+        for (Category category : categories) {
+            names.add(category.getName());
         }
         if (names.isEmpty()) {
             names.add("Other");
@@ -468,22 +519,46 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
-    Cursor getAllExpectedSpending() {
+    List<ExpectedSpending> getAllExpectedSpending() {
+        List<ExpectedSpending> spendings = new ArrayList<>();
         String query = "SELECT * FROM " + TABLE_NAME_EXPECTED_SPENDING + " ORDER BY " + COLUMN_SPENDING_DAY + " ASC";
-        return executeQuery(query);
+        SQLiteDatabase db = this.getReadableDatabase();
+        if (db != null) {
+            try (Cursor cursor = db.rawQuery(query, null)) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_SPENDING_ID));
+                    String name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SPENDING_NAME));
+                    int amount = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_SPENDING_AMOUNT));
+                    int day = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_SPENDING_DAY));
+                    spendings.add(new ExpectedSpending(id, name, amount, day));
+                }
+            }
+        }
+        return spendings;
     }
 
-    Cursor searchTransactionsByDescription(String keyword) {
+    List<Transaction> searchTransactionsByDescription(String keyword) {
+        List<Transaction> transactions = new ArrayList<>();
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = null;
         if (db != null) {
             String query = "SELECT t.*, a." + COLUMN_ACCOUNT_NAME + " FROM " + TABLE_NAME_TRANSACTION + " t " +
                     "JOIN " + TABLE_NAME_ACCOUNT + " a ON t." + COLUMN_ACCOUNT_ID + " = a." + COLUMN_ACCOUNT_ID + " " +
                     "WHERE t." + COLUMN_TRANSACTION_DESCRIPTION + " LIKE ? " +
                     "ORDER BY t." + COLUMN_TRANSACTION_DATE + " DESC";
-            cursor = db.rawQuery(query, new String[]{"%" + keyword + "%"});
+            try (Cursor cursor = db.rawQuery(query, new String[]{"%" + keyword + "%"})) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_ID));
+                    int accId = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_ID));
+                    int amount = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_AMOUNT));
+                    String desc = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_DESCRIPTION));
+                    String date = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_DATE));
+                    String cat = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TRANSACTION_CATEGORY));
+                    String accName = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ACCOUNT_NAME));
+                    transactions.add(new Transaction(id, accId, accName, amount, desc, date, cat));
+                }
+            }
         }
-        return cursor;
+        return transactions;
     }
 
     void recalculateAllAccountBalances() {
@@ -495,18 +570,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "LEFT JOIN " + TABLE_NAME_TRANSACTION + " t ON a." + COLUMN_ACCOUNT_ID + " = t." + COLUMN_ACCOUNT_ID + " " +
                 "GROUP BY a." + COLUMN_ACCOUNT_ID;
 
-        Cursor cursor = db.rawQuery(query, null);
-        while (cursor.moveToNext()) {
-            int accountId = cursor.getInt(0);
-            int currentBalance = cursor.getInt(1);
-            int calculatedBalance = cursor.getInt(2);
+        try (Cursor cursor = db.rawQuery(query, null)) {
+            while (cursor.moveToNext()) {
+                int accountId = cursor.getInt(0);
+                int currentBalance = cursor.getInt(1);
+                int calculatedBalance = cursor.getInt(2);
 
-            if (currentBalance != calculatedBalance) {
-                updateAccountBalance(accountId, calculatedBalance);
-                updatedCount++;
+                if (currentBalance != calculatedBalance) {
+                    updateAccountBalance(accountId, calculatedBalance);
+                    updatedCount++;
+                }
             }
         }
-        cursor.close();
 
         Toast.makeText(context, "Recalculated balances for " + updatedCount + " account(s)", Toast.LENGTH_LONG).show();
     }

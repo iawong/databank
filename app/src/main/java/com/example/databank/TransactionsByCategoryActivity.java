@@ -1,7 +1,7 @@
 package com.example.databank;
 
+import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.database.Cursor;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.Toolbar;
@@ -16,16 +16,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.databank.databinding.ActivityTransactionsByCategoryBinding;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class TransactionsByCategoryActivity extends AppCompatActivity {
-    private ActivityTransactionsByCategoryBinding binding;
     private DatabaseHelper db;
-    private ArrayList<Integer> transactionIds;
-    private ArrayList<Integer> accountIds;
-    private ArrayList<Integer> transactionAmounts;
-    private ArrayList<String> transactionDescriptions;
-    private ArrayList<String> transactionDates;
-    private ArrayList<String> transactionCategories;
+    private List<Transaction> transactions;
     private TransactionAdapter transactionAdapter;
     private String category;
     private String fromDate;
@@ -44,7 +39,7 @@ public class TransactionsByCategoryActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        binding = ActivityTransactionsByCategoryBinding.inflate(getLayoutInflater());
+        ActivityTransactionsByCategoryBinding binding = ActivityTransactionsByCategoryBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
         category = getIntent().getStringExtra("category");
@@ -55,20 +50,10 @@ public class TransactionsByCategoryActivity extends AppCompatActivity {
         toolbar.setTitle(category != null ? category : "Transactions");
 
         db = new DatabaseHelper(this);
-        transactionIds = new ArrayList<>();
-        accountIds = new ArrayList<>();
-        transactionAmounts = new ArrayList<>();
-        transactionDescriptions = new ArrayList<>();
-        transactionDates = new ArrayList<>();
-        transactionCategories = new ArrayList<>();
+        transactions = new ArrayList<>();
 
         transactionAdapter = new TransactionAdapter(this,
-                accountIds,
-                transactionIds,
-                transactionAmounts,
-                transactionDescriptions,
-                transactionDates,
-                transactionCategories,
+                transactions,
                 transactionChangeResultLauncher);
 
         RecyclerView recyclerView = binding.transactionsByCategoryList;
@@ -93,27 +78,10 @@ public class TransactionsByCategoryActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, callback);
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private void loadTransactions() {
-        transactionIds.clear();
-        accountIds.clear();
-        transactionAmounts.clear();
-        transactionDescriptions.clear();
-        transactionDates.clear();
-        transactionCategories.clear();
-
-        Cursor cursor = db.getTransactionsByCategoryAndDate(category, fromDate, toDate);
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                transactionIds.add(cursor.getInt(0));
-                accountIds.add(cursor.getInt(1));
-                transactionAmounts.add(cursor.getInt(2));
-                transactionDescriptions.add(cursor.getString(3));
-                transactionDates.add(cursor.getString(4));
-                transactionCategories.add(cursor.getString(5));
-            }
-            cursor.close();
-        }
-
+        transactions.clear();
+        transactions.addAll(db.getTransactionsByCategoryAndDate(category, fromDate, toDate));
         transactionAdapter.notifyDataSetChanged();
     }
 
