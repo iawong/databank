@@ -88,5 +88,6 @@
 
     <string name="total_summary">Total Expenses: </string>
     <string name="search_transactions">Search Transactions</string>
-    <string name="search_hint">Search transaction description...</string>
+    <string name="search_hint">Search transaction description…</string>
+    <string name="account_format">Account: %s</string>
 </resources>

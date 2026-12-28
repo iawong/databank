@@ -61,17 +61,17 @@ public class SearchTransactionAdapter extends RecyclerView.Adapter<SearchTransac
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         int amountInCents = transactionAmounts.get(position);
         BigDecimal amount = BigDecimal.valueOf(Math.abs(amountInCents)).movePointLeft(2);
-        String formattedAmount = NumberFormat.getCurrencyInstance(Locale.US).format(amount);
+        String baseCurrency = NumberFormat.getCurrencyInstance(Locale.US).format(amount);
+        String currencyFormatted = (amountInCents < 0 ? "-" : "") + baseCurrency;
 
         if (amountInCents < 0) {
-            formattedAmount = "-" + formattedAmount;
             holder.transactionAmount.setTextColor(Color.parseColor("#F44336"));
         } else {
             holder.transactionAmount.setTextColor(Color.parseColor("#4CAF50"));
         }
 
-        holder.transactionAmount.setText(formattedAmount);
-        holder.transactionAccount.setText("Account: " + accountNames.get(position));
+        holder.transactionAmount.setText(currencyFormatted);
+        holder.transactionAccount.setText(context.getString(R.string.account_format, accountNames.get(position)));
 
         String description = transactionDescriptions.get(position);
         String descriptionPreview = description != null && description.length() >= 25 ? description.substring(0, 25) + "..." : description;

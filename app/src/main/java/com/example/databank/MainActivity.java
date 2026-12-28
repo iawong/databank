@@ -1,5 +1,6 @@
 package com.example.databank;
 
+import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.database.Cursor;
@@ -32,10 +33,8 @@ import java.util.ArrayList;
 
 /**
  * This is the main activity for the app and shows accounts.
- * 10/28/26
- * added a way to see what transactions fell under a specific category and
- * date range. also added a way to recalculate the account balances if
- * something is off
+ * 12/28/26
+ * added search functionality
  * TODO: add transaction transfer/transfer (should not be available when editing)
  * TODO: consolidate hide and show for amounts
  * TODO: update account balance "hidden" string to be grey
@@ -555,6 +554,7 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
         this.startActivity(intent);
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private void recalculateBalances() {
         db.recalculateAllAccountBalances();
         accountIds.clear();
