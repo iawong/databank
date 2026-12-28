@@ -28,6 +28,10 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
         <activity
+            android:name=".SearchTransactionsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+        <activity
             android:name=".EditTransactionActivity"
             android:exported="false"
             android:parentActivityName=".TransactionActivity" />

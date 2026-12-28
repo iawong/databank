@@ -35,6 +35,7 @@ public class EditAccountActivity extends AppCompatActivity {
             // kicking out of editing the account because we couldn't find the account id
             Toast.makeText(EditAccountActivity.this, "Error: Invalid account ID", Toast.LENGTH_SHORT).show();
             finish();
+            return;
         }
 
         String accountName = getIntent().getStringExtra("accountName");
@@ -68,6 +69,7 @@ public class EditAccountActivity extends AppCompatActivity {
             } catch (Exception e) {
                 Log.e("EditAccountActivity", "Error editing account", e);
                 Toast.makeText(EditAccountActivity.this, "Failed to edit account. Please try again", Toast.LENGTH_SHORT).show();
+                return;
             }
 
             Intent returnIntent = new Intent();

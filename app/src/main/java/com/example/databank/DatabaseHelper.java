@@ -473,6 +473,19 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return executeQuery(query);
     }
 
+    Cursor searchTransactionsByDescription(String keyword) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor cursor = null;
+        if (db != null) {
+            String query = "SELECT t.*, a." + COLUMN_ACCOUNT_NAME + " FROM " + TABLE_NAME_TRANSACTION + " t " +
+                    "JOIN " + TABLE_NAME_ACCOUNT + " a ON t." + COLUMN_ACCOUNT_ID + " = a." + COLUMN_ACCOUNT_ID + " " +
+                    "WHERE t." + COLUMN_TRANSACTION_DESCRIPTION + " LIKE ? " +
+                    "ORDER BY t." + COLUMN_TRANSACTION_DATE + " DESC";
+            cursor = db.rawQuery(query, new String[]{"%" + keyword + "%"});
+        }
+        return cursor;
+    }
+
     void recalculateAllAccountBalances() {
         SQLiteDatabase db = this.getWritableDatabase();
         int updatedCount = 0;

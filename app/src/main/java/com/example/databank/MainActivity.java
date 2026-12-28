@@ -38,7 +38,6 @@ import java.util.ArrayList;
  * something is off
  * TODO: add transaction transfer/transfer (should not be available when editing)
  * TODO: consolidate hide and show for amounts
- * TODO: add search functionality for transactions
  * TODO: update account balance "hidden" string to be grey
  * TODO: re-eval how I'm creating the date picker fields
  * TODO: override back button to finish activities. This should replace the back buttons I've added.
@@ -222,6 +221,8 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
                 showManageCategories();
             } else if (id == R.id.nav_expected_spendings) {
                 showExpectedSpending();
+            } else if (id == R.id.nav_search_transactions) {
+                showSearchTransactions();
             } else if (id == R.id.nav_recalculate) {
                 recalculateBalances();
             } else if (id == R.id.nav_export) {
@@ -561,5 +562,10 @@ public class MainActivity extends AppCompatActivity implements OnDeleteListener 
         accountBalances.clear();
         storeAccountData();
         accountAdapter.notifyDataSetChanged();
+    }
+
+    private void showSearchTransactions() {
+        Intent intent = new Intent(this, SearchTransactionsActivity.class);
+        this.startActivity(intent);
     }
 }
